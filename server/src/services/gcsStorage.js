@@ -1,8 +1,9 @@
 /**
  * GCS Storage helper — new uploads go to GCS (disk is a local fallback).
  *
- * Bucket and service-account key are set in this file so local + Cloud Run work
- * without GCS_BUCKET_NAME / GOOGLE_APPLICATION_CREDENTIALS.
+ * Cloud Run: uses Application Default Credentials (attached service account).
+ * Local: set GOOGLE_APPLICATION_CREDENTIALS to a key file, or rely on `gcloud auth
+ * application-default login`. Always set GCS_BUCKET_NAME (+ GOOGLE_CLOUD_PROJECT).
  *
  * GCS prefix layout
  *   vendor-kyc/         ← vendor KYC documents
@@ -21,20 +22,9 @@ import { Storage } from '@google-cloud/storage';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const DEFAULT_GCS_BUCKET_NAME = 'p2p-app-storage-master-diorama-489103-u2';
-const DEFAULT_GCS_PROJECT_ID = 'master-diorama-489103-u2';
-
-/** Service-account key — used when ADC / env key file is not available. */
-const GCS_SERVICE_ACCOUNT = {
-  type: 'service_account',
-  project_id: 'master-diorama-489103-u2',
-  private_key_id: '4578ba92e8e4f622ce5eead8fcb80089de06b023',
-  private_key:
-    '-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC5nMjWRhlIaULu\nK98YTdQKxo9EJTNsBHj2SWUZkWU2t6Ikkq6tZiJh99s1pgbHrNJqC+dvDIUGzwb8\nH+JhoA/bDUuKYmVoKzexIlgHI8r7DNILr1YYWw1yX+jSv4/I5pfnoKWuCpp31r8b\nCmxRGYsnCYaZlg3FXYkqqEX8bCVmZxjHv3EQrtglODWjAH7lDkZXfOSabhT95Jpp\n2nQXT6+9xjNTD650WAIMJFc2CoEliaIZ17BkOm9ntfxR0TGbrMNqvjOOrRqily5I\nf+a8t5lcwBl1sGNKjny0yrkmP38hd0pXT0yqRVCW4lRJb4hnkgSFx5IkubOJRuZu\nb44x3et5AgMBAAECggEAGhx7xmUDHoQsVbwXPOCKAWAQfHotQzdX2vHVRqUFE47+\nwN1ftGYHVTfcfy4VixZ9XUzCaIVe22fZaDOGEczGHj8/Dr8r290kjwcxUgPPhMS3\nccxfNLruZ9YlNyyaqh0CZqPbWuID+/LaXI/5T+ljgYDeDhIlasvvRXB5s/p0wnRl\nzaZlIkebE+lFnySV5iz+X27yXsooeXaI2T/236ljyqJNHfSyUrX82MrnVt8C1Zoh\nZ0fL/rJRciXGS/0QX1J+TfBc0i0yUs1cC/QilFazD2VaLHJkORJkds2D20dqlby5\noC+obAXASMYYMJe8pmeCOq20FqGuoU1DmpNDOp9R1wKBgQDw1rtgMDlF517qJvKa\njV6Esr2iIJqC33TPh1LrKZDUnc5Mm3CGMwTRX8yLapAlsm9J1R88amQ1crFPjigw\n/hWtpzB0XoyjAOsX0PotYVW5WWwlPIUpre4Hj+CRCkVp8KDSjx13GFYxjc6tFwfi\n2PB/8u83LxcPC46GaePPcLnN3wKBgQDFTAuVPQPB4DU+wXPkyx4vc3qqinjcnXGa\nRTu2iGpjq2mvNBRh/F7LlC2ygVDad7olIza7Eviq7dWVSy6YLBv2KqmlS0FCqmLT\n/1AeVU60X8gIcYVIiaiXp0hMC7m43EcmsLWn/DHIJq4U4tqRjAQy6zroXmTBiTuQ\nYPyYuv1BpwKBgQDnV81ry0bowCSrVbhK/6sgWrXQC/N/7Xg+dSYQYMAPjHqDmfiP\n4GgrWxOXhEhs/abrTD6SATy7Hq311n8C+L8ILQZdcgkz9wjcus/mUY5P2fcJGcZs\nT/fK6cj0aeJdrlg9il3qbcU2GprCJ9JadLsonMpuvtwuhpJkyUiclhLVDwKBgEJS\n2QX3N98hzuRkxd/gxCnxaQgReqW3K6xPn84xt4n/4owqNrvlybwn+OCsBhEa9HFt\nkAV9UCitwQHp/yTalx++ob7WOH7/pi9cAYPg649JL4ZfGw4ScKFic7RUsL9LFYQV\nHUv2RInjLtwIkq8g4Xx4hRn+OWKyDlrvr5psKZy7AoGAQV0/HOioTr5Jhv6jGNmR\nNJd55IuXyqI4g8/P3wgVhgjU0D7qvFoo28ftsLcY+OsiAxieEx5G/NnknAp77R1O\niDDHgi2EUHY/gLz9VbyPPI99tbZl0GEkD5Umx+25DvnwS7ODjw535CD/VcnGmNCd\ncGa6j7OUbIYh0EDzbkvswbA=\n-----END PRIVATE KEY-----\n',
-  client_email: 'p2p-app-sa@master-diorama-489103-u2.iam.gserviceaccount.com',
-  client_id: '105072988660378389770',
-  universe_domain: 'googleapis.com',
-};
+// Prefer env on Cloud Run / personal projects. No hardcoded Refex defaults.
+const DEFAULT_GCS_BUCKET_NAME = '';
+const DEFAULT_GCS_PROJECT_ID = '';
 
 let _bucket = null;
 let _initError = '';
@@ -52,7 +42,7 @@ function getProjectId() {
   ).trim();
 }
 
-function loadServiceAccount() {
+function loadServiceAccountFromFile() {
   const candidates = [
     String(process.env.GOOGLE_APPLICATION_CREDENTIALS || '').trim(),
     path.resolve(__dirname, '../../p2p-app-sa-key.json'),
@@ -68,7 +58,16 @@ function loadServiceAccount() {
       /* try next */
     }
   }
-  return GCS_SERVICE_ACCOUNT;
+  return null;
+}
+
+/** Cloud Run sets K_SERVICE; prefer ADC there (or when GCS_USE_ADC=true). */
+function preferApplicationDefaultCredentials() {
+  return (
+    process.env.GCS_USE_ADC === 'true' ||
+    Boolean(String(process.env.K_SERVICE || '').trim()) ||
+    Boolean(String(process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || '').trim())
+  );
 }
 
 function getStorage() {
@@ -76,11 +75,21 @@ function getStorage() {
   const bucketName = getBucketName();
   if (!bucketName) return null;
   try {
-    const credentials = loadServiceAccount();
-    const storage = new Storage({
-      projectId: credentials.project_id || getProjectId(),
-      credentials,
-    });
+    const projectId = getProjectId() || undefined;
+    const fileCreds = loadServiceAccountFromFile();
+    let storage;
+    if (preferApplicationDefaultCredentials() && !fileCreds) {
+      // Cloud Run / GCP: attached service account via ADC
+      storage = new Storage(projectId ? { projectId } : undefined);
+    } else if (fileCreds) {
+      storage = new Storage({
+        projectId: fileCreds.project_id || projectId,
+        credentials: fileCreds,
+      });
+    } else {
+      // Local fallback: ADC from `gcloud auth application-default login`
+      storage = new Storage(projectId ? { projectId } : undefined);
+    }
     _bucket = storage.bucket(bucketName);
     _initError = '';
     return _bucket;
@@ -317,7 +326,7 @@ export async function signedDownloadUrl(gcsPath, fileName) {
 }
 
 /**
- * Whether GCS is enabled (hardcoded bucket, or GCS_BUCKET_NAME override).
+ * Whether GCS is enabled (requires GCS_BUCKET_NAME or a non-empty default).
  */
 export function gcsEnabled() {
   return Boolean(getBucketName());

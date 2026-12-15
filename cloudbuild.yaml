@@ -8,7 +8,7 @@ steps:
       - --cache=true
       - --cache-ttl=168h
       - --cache-repo=asia-south1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/p2p-backend-cache
-  - name: 'gcr.io/google-cloud-sdk/slim'
+  - name: 'gcr.io/google.com/cloudsdktool/google-cloud-cli:slim'
     entrypoint: gcloud
     args:
       - run
@@ -17,17 +17,20 @@ steps:
       - --image=asia-south1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/p2p-backend:$SHORT_SHA
       - --region=asia-south1
       - --service-account=p2p-app-sa@$PROJECT_ID.iam.gserviceaccount.com
-      - --cpu=2
+      - --cpu=1
       - --memory=2Gi
       - --timeout=300
-      - --max-instances=5
-      - --set-env-vars=NODE_ENV=production,SERVE_CLIENT=true,DB_NAME=p2p_system,DB_USER=p2p_app,INSTANCE_CONNECTION_NAME=$_INSTANCE_CONNECTION_NAME,CORS_ORIGIN=*,REFEXONE_LOGIN_ENABLED=false,SMTP_HOST=smtp.gmail.com,SMTP_PORT=587,SMTP_SECURE=false,GCS_BUCKET_NAME=p2p-app-storage-master-diorama-489103-u2,GOOGLE_CLOUD_PROJECT=master-diorama-489103-u2
-      - --set-secrets=DB_PASSWORD=p2p-db-password:latest,JWT_SECRET=p2p-jwt-secret:latest,SMTP_USER=SMTP_USER:latest,SMTP_PASSWORD=SMTP_PASSWORD:latest
+      - --min-instances=0
+      - --max-instances=2
+      - --add-cloudsql-instances=$_INSTANCE_CONNECTION_NAME
+      - --set-env-vars=NODE_ENV=production,SERVE_CLIENT=true,DB_NAME=p2p_system,DB_USER=p2p_app,INSTANCE_CONNECTION_NAME=$_INSTANCE_CONNECTION_NAME,CORS_ORIGIN=*,REFEXONE_LOGIN_ENABLED=false,EMAIL_SEND_ENABLED=false,WHATSAPP_SEND_ENABLED=false,WHATSAPP_ENABLED=false,GCS_BUCKET_NAME=p2p-app-storage-viyan-p2p,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,GCS_USE_ADC=true,PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome-stable,PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+      - --set-secrets=DB_PASSWORD=p2p-db-password:latest,JWT_SECRET=p2p-jwt-secret:latest
       - --allow-unauthenticated
       - --quiet
 substitutions:
-  _INSTANCE_CONNECTION_NAME: 'master-diorama-489103-u2:asia-south1:p2p-mysql'
-images:
-  - 'asia-south1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/p2p-backend:$SHORT_SHA'
+  _INSTANCE_CONNECTION_NAME: 'viyan-p2p:asia-south1:p2p-mysql'
+# Kaniko already pushes tags; do not use Cloud Build `images:` (fails with PUSH_IMAGE_NOT_FOUND).
 options:
+  # Cheaper than E2_HIGHCPU_8; Chrome image still needs decent CPU for build
   machineType: 'E2_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
