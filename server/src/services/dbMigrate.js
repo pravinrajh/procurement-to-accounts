@@ -855,6 +855,29 @@ export async function runStartupMigrations() {
     }
   }
 
+  // Personal GCP (viyan-p2p): never keep Refex production emails in this database.
+  try {
+    const projectId = String(
+      process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || ''
+    ).trim();
+    if (projectId === 'viyan-p2p') {
+      const [del] = await pool.query(
+        `DELETE FROM users
+         WHERE LOWER(email) LIKE '%@refex.%'
+            OR LOWER(email) LIKE '%refex.co.in%'
+            OR LOWER(email) LIKE '%refexfleet.com%'
+            OR LOWER(email) LIKE '%refexgroup.com%'
+            OR LOWER(email) LIKE '%refexls.com%'
+            OR LOWER(email) LIKE '%refexone.com%'`
+      );
+      if (del?.affectedRows) {
+        console.log(`viyan-p2p: removed ${del.affectedRows} Refex email user(s)`);
+      }
+    }
+  } catch (err) {
+    console.warn('viyan-p2p Refex user cleanup skipped:', err.message);
+  }
+
   try {
     await ensurePerformanceIndexes();
   } catch (err) {

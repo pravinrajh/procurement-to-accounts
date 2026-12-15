@@ -364,6 +364,7 @@ CREATE TABLE IF NOT EXISTS po_letterhead_masters (
   letterhead_header LONGTEXT NULL,
   header_logo LONGTEXT NULL,
   footer_logo LONGTEXT NULL,
+  annexure_ii_html LONGTEXT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );

@@ -198,6 +198,7 @@ async function init() {
     `ALTER TABLE po_letterhead_masters ADD COLUMN entity VARCHAR(255) NULL`,
     `ALTER TABLE po_letterhead_masters ADD COLUMN header_logo LONGTEXT NULL`,
     `ALTER TABLE po_letterhead_masters ADD COLUMN footer_logo LONGTEXT NULL`,
+    `ALTER TABLE po_letterhead_masters ADD COLUMN annexure_ii_html LONGTEXT NULL`,
     `ALTER TABLE purchase_orders ADD COLUMN entity VARCHAR(255) NULL`,
     `ALTER TABLE purchase_orders ADD COLUMN header_logo LONGTEXT NULL`,
     `ALTER TABLE purchase_orders ADD COLUMN footer_logo LONGTEXT NULL`,
